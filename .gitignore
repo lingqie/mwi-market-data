@@ -1,0 +1,6 @@
+# 数据文件只在 data 分支提交，主分支忽略
+data/
+
+node_modules/
+*.log
+.DS_Store

@@ -1,0 +1,53 @@
+name: market-collect
+
+on:
+  schedule:
+    # 每 20 分钟一次（分钟位 7 / 27 / 47），避开整点高峰，官方建议
+    - cron: '7,27,47 * * * *'
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: market-collect
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout 默认分支
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # 在 data 分支上重建工作区，并恢复上次已采集的数据
+      - name: 准备 data 分支
+        run: |
+          git checkout -B data
+          if git rev-parse --verify origin/data >/dev/null 2>&1; then
+            git checkout origin/data -- data/ 2>/dev/null || true
+          fi
+
+      - name: 运行采集器
+        run: node scripts/collect.mjs
+
+      # 数据文件被 .gitignore 忽略，用 -f 强制纳入 data 分支；
+      # 无变化（ETag 未变）时跳过提交
+      - name: 发布数据
+        run: |
+          git add -f data/
+          if git diff --cached --quiet; then
+            echo "无变化，跳过提交"
+          else
+            git -c user.name="github-actions[bot]" \
+                -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+                commit -m "data: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            git push -f origin data
+          fi
