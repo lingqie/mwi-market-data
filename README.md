@@ -5,6 +5,10 @@
 ## 数据地址
 
 ```
+# 聚合统计（前端直接读，轻量，约 2MB）
+https://raw.githubusercontent.com/<owner>/mwi-market-data/data/stats.json
+
+# 10 天快照原始（重建/审计用，约 13MB）
 https://raw.githubusercontent.com/<owner>/mwi-market-data/data/market.json
 ```
 
@@ -22,27 +26,37 @@ https://raw.githubusercontent.com/<owner>/mwi-market-data/data/market.json
 
 ## 数据结构
 
+`data/stats.json`（前端读）：
+
 ```jsonc
 {
   "updatedAt": 1733000000,          // 采集时间（Unix 秒）
+  "stats": {
+    "/items/abyssal_essence": {
+      "vol1d": 123456,              // 近 24 小时 v 之和
+      "vol3d": 456789,              // 近 72 小时
+      "vol5d": 789012,              // 近 120 小时
+      "vol7d": 987654,              // 近 168 小时
+      "price": [[1733000000, 177], [1733003600, 178]]  // 近 7 天 [ts, p]
+    }
+  }
+}
+```
+
+`data/market.json`（10 天快照原始）：
+
+```jsonc
+{
+  "updatedAt": 1733000000,
   "snapshots": [                    // 最近 10 天，小时级
     {
       "ts": 1733000000,             // 数据真实时间（来自 Last-Modified）
       "etag": "\"ecf...\"",
-      "items": {                    // 每个物品的 level 0
+      "items": {
         "/items/abyssal_essence": { "a": 178, "b": 177, "p": 177, "v": 321427 }
       }
     }
-  ],
-  "stats": {                        // 聚合结果，前端直接读
-    "/items/abyssal_essence": {
-      "vol1d": 123456,
-      "vol3d": 456789,
-      "vol5d": 789012,
-      "vol7d": 987654,
-      "price": [[1733000000, 177], [1733003600, 178]]
-    }
-  }
+  ]
 }
 ```
 
@@ -57,6 +71,8 @@ https://raw.githubusercontent.com/<owner>/mwi-market-data/data/market.json
 日销量 = 一天内所有小时桶的 `v` 之和。
 
 ## 本地运行
+
+需要 Node 18+（内置 `fetch`）。
 
 ```bash
 node scripts/collect.mjs
