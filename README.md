@@ -6,14 +6,18 @@
 
 ```
 # 聚合统计（前端直接读，轻量，约 2MB）
-# 注意：URL 中的 data 是「分支名」，文件位于 data 分支的仓库根目录
+# jsDelivr CDN（推荐，国内访问稳定；缓存约 12 小时）
+https://cdn.jsdelivr.net/gh/<owner>/mwi-market-data@data/stats.json
+
+# GitHub raw（海外环境可用；URL 中 data 是「分支名」）
 https://raw.githubusercontent.com/<owner>/mwi-market-data/data/stats.json
 
 # 10 天快照原始（重建/审计用，约 13MB）
-https://raw.githubusercontent.com/<owner>/mwi-market-data/data/market.json
+https://cdn.jsdelivr.net/gh/<owner>/mwi-market-data@data/market.json
 ```
 
-前端可直接 fetch（raw 已带 `Access-Control-Allow-Origin: *`，CDN 缓存约 5 分钟）。
+两者均带 `Access-Control-Allow-Origin: *`，前端可直接 fetch。
+注意：jsDelivr 缓存约 12 小时，追求实时性时可用 `?t=<时间戳>` 绕过缓存。
 
 ## 机制
 
