@@ -1,5 +1,7 @@
 # 数据文件只在 data 分支提交，主分支忽略
-data/
+market.json
+stats.json
+state.json
 
 node_modules/
 *.log

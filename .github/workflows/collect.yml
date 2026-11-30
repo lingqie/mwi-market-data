@@ -32,7 +32,7 @@ jobs:
         run: |
           git checkout -B data
           if git rev-parse --verify origin/data >/dev/null 2>&1; then
-            git checkout origin/data -- data/ 2>/dev/null || true
+            git checkout origin/data -- market.json stats.json state.json 2>/dev/null || true
           fi
 
       - name: 运行采集器
@@ -42,7 +42,7 @@ jobs:
       # 无变化（ETag 未变）时跳过提交
       - name: 发布数据
         run: |
-          git add -f data/
+          git add -f market.json stats.json state.json
           if git diff --cached --quiet; then
             echo "无变化，跳过提交"
           else

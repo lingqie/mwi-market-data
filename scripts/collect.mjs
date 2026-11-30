@@ -17,17 +17,17 @@
  *            缺失时才回退到本机时间，保证 Actions 延迟不影响窗口计算。
  */
 
-import { readFileSync, writeFileSync, mkdirSync, statSync } from 'node:fs';
+import { readFileSync, writeFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 const API_URL = 'https://www.milkywayidle.com/game_data/marketplace.json';
-const DATA_DIR = join(ROOT, 'data');
-const MARKET_FILE = join(DATA_DIR, 'market.json'); // 10 天快照原始（重建用）
-const STATS_FILE = join(DATA_DIR, 'stats.json'); // 聚合统计（前端读，轻量）
-const STATE_FILE = join(DATA_DIR, 'state.json');
+// 数据文件放在 data 分支的仓库根目录：raw URL = <repo>/data/stats.json（data 为分支名）
+const MARKET_FILE = join(ROOT, 'market.json'); // 10 天快照原始（重建用）
+const STATS_FILE = join(ROOT, 'stats.json'); // 聚合统计（前端读，轻量）
+const STATE_FILE = join(ROOT, 'state.json');
 
 const KEEP_DAYS = 10; // 快照保留 10 天
 const TREND_DAYS = 7; // 价格趋势只输出最近 7 天
@@ -52,8 +52,6 @@ function sumVol(snapshots, hrid, cutoffSec) {
 }
 
 async function main() {
-  mkdirSync(DATA_DIR, { recursive: true });
-
   const state = readJSON(STATE_FILE, { lastEtag: null, lastSeenAt: null });
 
   // 1. 抓取

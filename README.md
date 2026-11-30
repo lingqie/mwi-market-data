@@ -6,6 +6,7 @@
 
 ```
 # 聚合统计（前端直接读，轻量，约 2MB）
+# 注意：URL 中的 data 是「分支名」，文件位于 data 分支的仓库根目录
 https://raw.githubusercontent.com/<owner>/mwi-market-data/data/stats.json
 
 # 10 天快照原始（重建/审计用，约 13MB）
@@ -26,7 +27,7 @@ https://raw.githubusercontent.com/<owner>/mwi-market-data/data/market.json
 
 ## 数据结构
 
-`data/stats.json`（前端读）：
+`stats.json`（data 分支根目录，前端读）：
 
 ```jsonc
 {
@@ -43,7 +44,7 @@ https://raw.githubusercontent.com/<owner>/mwi-market-data/data/market.json
 }
 ```
 
-`data/market.json`（10 天快照原始）：
+`market.json`（data 分支根目录，10 天快照原始）：
 
 ```jsonc
 {
