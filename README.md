@@ -1,84 +1,79 @@
 # mwi-market-data
 
-定时采集并统计 MilkyWayIdle 官方市场数据（`marketplace.json`），免费、无服务器、公开只读。
+定时采集并统计 MilkyWayIdle 官方市场数据（`marketplace.json`），免费、无服务器、公开只读。**v2 起包含强化等级（+0～+20）**。
 
 ## 数据地址
 
 ```
-# 聚合统计（前端直接读，轻量，约 2MB）
-# jsDelivr CDN（推荐，国内访问稳定；缓存约 12 小时）
-https://cdn.jsdelivr.net/gh/<owner>/mwi-market-data@data/stats.json
+# 聚合统计 v2（前端直接读）
+# jsDelivr CDN（推荐，国内访问稳定；缓存约 12 小时，可加 ?t=<时间戳> 绕过）
+https://cdn.jsdelivr.net/gh/lingqie/mwi-market-data@data/stats.json
 
 # GitHub raw（海外环境可用；URL 中 data 是「分支名」）
-https://raw.githubusercontent.com/<owner>/mwi-market-data/data/stats.json
+https://raw.githubusercontent.com/lingqie/mwi-market-data/data/stats.json
 
-# 10 天快照原始（重建/审计用，约 13MB）
-https://cdn.jsdelivr.net/gh/<owner>/mwi-market-data@data/market.json
+# 10 天原始快照（含所有强化等级，重建/审计用）
+https://raw.githubusercontent.com/lingqie/mwi-market-data/data/market.json
 ```
-
-两者均带 `Access-Control-Allow-Origin: *`，前端可直接 fetch。
-注意：jsDelivr 缓存约 12 小时，追求实时性时可用 `?t=<时间戳>` 绕过缓存。
 
 ## 机制
 
-- GitHub Actions 每 20 分钟触发（分钟位 7/27/47，避开整点高峰）
-- 采集脚本 `scripts/collect.mjs`：
-  - **ETag 去重**：官方 CDN 缓存约 1 小时，内容未变时不重复入库
-  - **小时桶去重**：同一小时只保留最新版本，避免重复计数
+- GitHub Actions **每小时 :12** 触发（官方 `marketplace.json` 约每小时 :06 更新；原先 20 分钟一次会被 GitHub 大量跳过，实测只能 3～7 小时跑一次）
+- `scripts/collect.mjs`：
+  - **ETag 去重**：内容未变且已是 v2 格式时不重复入库（本地可 `--force` 强制重算）
+  - **小时桶去重**：同一小时只保留最新版本
   - **10 天保留**：超过 10 天的快照滚动丢弃
-  - 计算每物品 `1d / 3d / 5d / 7d` 销量 + 最近 7 天价格趋势
-- 数据以「单 commit + force push」方式存到 `data` 分支，避免历史膨胀
+  - **全强化等级**：保留 `marketData[hrid]` 下所有 level（0～20）的 `a/b/p/v`
+- 每次运行前自动执行 `node --test scripts/stats-core.test.mjs` 单元测试
 
-## 数据结构
-
-`stats.json`（data 分支根目录，前端读）：
+## `stats.json` v2 数据结构
 
 ```jsonc
 {
-  "updatedAt": 1733000000,          // 采集时间（Unix 秒）
+  "version": 2,
+  "updatedAt": 1798362742,          // 采集写入时间（Unix 秒）
+  "dataTs": 1798362361,             // 最新官方数据时间（秒）
+  "dataStartAt": 1733000000,        // 当前保留快照的最早时间（新等级历史由此逐渐累积）
+  "coverage": {                     // 各窗口实际采到的小时桶数 / 窗口小时数
+    "1d": { "hours": 5, "windowHours": 24 },
+    "3d": { "hours": 15, "windowHours": 72 },
+    "5d": { "hours": 25, "windowHours": 120 },
+    "7d": { "hours": 35, "windowHours": 168 }
+  },
   "stats": {
-    "/items/abyssal_essence": {
-      "vol1d": 123456,              // 近 24 小时 v 之和
-      "vol3d": 456789,              // 近 72 小时
-      "vol5d": 789012,              // 近 120 小时
-      "vol7d": 987654,              // 近 168 小时
-      "price": [[1733000000, 177], [1733003600, 178]]  // 近 7 天 [ts, p]
+    "/items/vampiric_bow": {
+      "7": {                        // 强化等级键（字符串，"0" = 白板）
+        "a": -1,                    // 最新卖一价（无卖盘 -1）
+        "b": 13000000,              // 最新买一价（无买盘 -1）
+        "vol1d": 123, "vol3d": 456, "vol5d": 789, "vol7d": 1234,
+        "gmv1d": 1230000,           // 成交额估算（币）= Σ(v × 价格参考) 同口径折算
+        "gmv3d": 4560000, "gmv5d": 7890000, "gmv7d": 12340000,
+        "firstSeenAt": 1798362361,  // 该物品×等级在快照中首次出现的时间（秒）
+        "price": [[1798362361, 13100000]]  // 近 7 天价格趋势（约每 3 小时一点，最多 56 点）
+      }
     }
   }
 }
 ```
 
-`market.json`（data 分支根目录，10 天快照原始）：
-
-```jsonc
-{
-  "updatedAt": 1733000000,
-  "snapshots": [                    // 最近 10 天，小时级
-    {
-      "ts": 1733000000,             // 数据真实时间（来自 Last-Modified）
-      "etag": "\"ecf...\"",
-      "items": {
-        "/items/abyssal_essence": { "a": 178, "b": 177, "p": 177, "v": 321427 }
-      }
-    }
-  ]
-}
-```
-
-## 字段语义
+## 字段与口径语义
 
 | 字段 | 含义 |
 |---|---|
-| `a` / `b` | 卖一 / 买一价 |
-| `p` | 该小时均价 |
-| `v` | 该小时成交量（滚动小时窗口） |
+| `a` / `b` | 最新卖一 / 买一价 |
+| `p` | 官方该小时均价（可能为 `null`） |
+| `v` | 官方该小时成交量（滚动小时窗口） |
 
-日销量 = 一天内所有小时桶的 `v` 之和。
+### 稀疏采样校正公式
 
-## 本地运行
+GitHub 排程若跳过了某小时，直接相加抓到的 `v` 会把日销量低估成几小时的量。因此：
 
-需要 Node 18+（内置 `fetch`）。
+1. 对窗口 `[now - W天, now]` 内的所有已采样小时桶（共 `Neff` 个，对该物品×等级已存在者计），
+   计算平均每小时成交量 `avgV = Σv / Neff` 与平均每小时成交额 `avgGmv = Σ(v×priceRef) / Neff`。
+   - 某快照里没有该物品/等级视为该小时成交 `0`，仍计入分母 `Neff`。
+   - `priceRef` 优先取 `p`，`p` 缺失时取买卖中間价 `(a+b)/2`，再退化取单边挂单价。
+2. 窗口长度折算：
+   - 该物品×等级在窗口开始前就存在 → 乘完整窗口小时数（如 `24h`）。
+   - 该物品×等级是窗口内才首次出现（例如刚上线采集的 `+7`）→ 只乘「首次出现至今的实际小时数」，**不拿刚出现几小时的量外推成 7 天**。
 
-```bash
-node scripts/collect.mjs
-```
+因此新增强化等级的 3d/5d/7d 数据会从采集起点逐步累积，前端可通过 `firstSeenAt` 与 `coverage` 提示用户。

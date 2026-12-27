@@ -2,8 +2,9 @@ name: market-collect
 
 on:
   schedule:
-    # 每 20 分钟一次（分钟位 7 / 27 / 47），避开整点高峰，官方建议
-    - cron: '7,27,47 * * * *'
+    # 官方 marketplace.json 約在每小時 :06 更新；每小時 :12 觸發一次。
+    # （原先 20 分鐘一次，實測 GitHub 對高頻 schedule 大量跳過，實際只 3~7 小時跑一次）
+    - cron: '12 * * * *'
   workflow_dispatch: {}
 
 permissions:
@@ -34,6 +35,9 @@ jobs:
           if git rev-parse --verify origin/data >/dev/null 2>&1; then
             git checkout origin/data -- market.json stats.json state.json 2>/dev/null || true
           fi
+
+      - name: 單元測試
+        run: node --test scripts/stats-core.test.mjs
 
       - name: 运行采集器
         run: node scripts/collect.mjs
