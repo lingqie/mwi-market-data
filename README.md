@@ -18,7 +18,8 @@ https://raw.githubusercontent.com/lingqie/mwi-market-data/data/market.json
 
 ## 机制
 
-- GitHub Actions **每小时 :12** 触发（官方 `marketplace.json` 约每小时 :06 更新；原先 20 分钟一次会被 GitHub 大量跳过，实测只能 3～7 小时跑一次）
+- GitHub Actions 目标为 **每小时 :12** 触发（官方 `marketplace.json` 约每小时 :06 更新）
+- **外部定时触发（Cloudflare Workers Cron）**：GitHub 公共仓库原生 `schedule` 实测大量跳班（改成每小时后仍只能 3～9 小时跑一次），因此在 `scheduler/` 部署了一个极小的 Cloudflare Worker，以 Cloudflare Cron（`12 * * * *`）准时调用 GitHub `workflow_dispatch` API（API 触发不受 `schedule` 跳班机制影响）。Secret `GH_TOKEN` 仅授予目标仓库 Actions 权限，仅存于 Cloudflare Secret，不写入仓库。
 - `scripts/collect.mjs`：
   - **ETag 去重**：内容未变且已是 v2 格式时不重复入库（本地可 `--force` 强制重算）
   - **小时桶去重**：同一小时只保留最新版本
